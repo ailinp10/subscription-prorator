@@ -174,7 +174,34 @@
             border-radius:10px;
         }
 
-        /* Error */
+        /* Field-level validation */
+        input.invalid {
+            border-color: #ff3b30;
+            box-shadow: 0 0 0 3px rgba(255, 59, 48, 0.1);
+        }
+        input.invalid:focus {
+            border-color: #ff3b30;
+            box-shadow: 0 0 0 3px rgba(255, 59, 48, 0.15);
+        }
+        .field-error {
+            font-size: .72rem;
+            color: #ff3b30;
+            margin-top: 5px;
+            min-height: 1rem;
+            line-height: 1.3;
+        }
+
+        /* Disabled button */
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        button:disabled:hover { transform: none; }
+        button:disabled:active { transform: none; }
+
+        /* API-level error */
         .error {
             margin-top:15px;
             color:#ff3b30;
@@ -195,30 +222,34 @@
         <p>Calculate prorated billing instantly</p>
     </div>
 
-    <form id="form">
+    <form id="form" novalidate>
         <div class="row">
             <div class="field">
                 <label>Old plan ($)</label>
-                <input id="old" type="number" value="10">
+                <input id="old" type="number" value="10" min="0" step="0.01">
+                <div class="field-error" id="err-old"></div>
             </div>
             <div class="field">
                 <label>New plan ($)</label>
-                <input id="new" type="number" value="30">
+                <input id="new" type="number" value="30" min="0" step="0.01">
+                <div class="field-error" id="err-new"></div>
             </div>
         </div>
 
         <div class="row">
             <div class="field">
                 <label>Cycle days</label>
-                <input id="days" type="number" value="30">
+                <input id="days" type="number" value="30" min="1">
+                <div class="field-error" id="err-days"></div>
             </div>
             <div class="field">
                 <label>Day of change</label>
-                <input id="change" type="number" value="15">
+                <input id="change" type="number" value="15" min="1">
+                <div class="field-error" id="err-change"></div>
             </div>
         </div>
 
-        <button>Calculate Proration</button>
+        <button id="btn">Calculate Proration</button>
     </form>
 
     <div class="error" id="error"></div>
@@ -247,45 +278,125 @@
 
 <script>
     const $ = id => document.getElementById(id);
+    const inputs = ['old', 'new', 'days', 'change'];
+
+    // ── Validation ──────────────────────────────────────────
+
+    function validate() {
+        let valid = true;
+
+        const oldVal  = parseFloat($('old').value);
+        const newVal  = parseFloat($('new').value);
+        const daysVal = parseInt($('days').value, 10);
+        const chgVal  = parseInt($('change').value, 10);
+
+        valid = setFieldState('old',  oldVal,
+            isNaN(oldVal)  ? 'Enter a valid price' :
+            oldVal < 0     ? 'Price cannot be negative' : '') && valid;
+
+        valid = setFieldState('new',  newVal,
+            isNaN(newVal)  ? 'Enter a valid price' :
+            newVal < 0     ? 'Price cannot be negative' : '') && valid;
+
+        valid = setFieldState('days', daysVal,
+            isNaN(daysVal) ? 'Enter total cycle days' :
+            daysVal < 1    ? 'Must be at least 1 day' : '') && valid;
+
+        let chgError = '';
+        if (isNaN(chgVal))           chgError = 'Enter the day of change';
+        else if (chgVal < 1)         chgError = 'Must be at least day 1';
+        else if (!isNaN(daysVal) && daysVal >= 1 && chgVal >= daysVal)
+                                     chgError = 'Must be less than cycle days (' + daysVal + ')';
+        valid = setFieldState('change', chgVal, chgError) && valid;
+
+        $('btn').disabled = !valid;
+        return valid;
+    }
+
+    function setFieldState(id, value, error) {
+        const input   = $(id);
+        const errorEl = $('err-' + id);
+        if (error) {
+            input.classList.add('invalid');
+            errorEl.textContent = error;
+            return false;
+        }
+        input.classList.remove('invalid');
+        errorEl.textContent = '';
+        return true;
+    }
+
+    // Re-validate live on every keystroke
+    inputs.forEach(id => {
+        $(id).addEventListener('input', () => {
+            validate();
+            // Clear API error when user starts fixing
+            $('error').classList.remove('show');
+            $('result').classList.remove('show');
+        });
+    });
+
+    // Initial validation on page load
+    validate();
+
+    // ── Form Submission ─────────────────────────────────────
 
     $('form').onsubmit = async e => {
         e.preventDefault();
 
+        // Final guard — should never fire if button is properly disabled
+        if (!validate()) return;
+
+        const btn = $('btn');
+        btn.disabled = true;
+        btn.textContent = 'Calculating…';
+        $('error').classList.remove('show');
+        $('result').classList.remove('show');
+
         try {
-            const res = await fetch('/api/prorate',{
-                method:'POST',
-                headers:{'Content-Type':'application/json'},
-                body:JSON.stringify({
-                    oldPlanPrice:+$('old').value,
-                    newPlanPrice:+$('new').value,
+            const res = await fetch('/api/prorate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    oldPlanPrice:    +$('old').value,
+                    newPlanPrice:    +$('new').value,
                     totalDaysInCycle:+$('days').value,
-                    dayOfChange:+$('change').value
+                    dayOfChange:    +$('change').value
                 })
             });
 
-            if(!res.ok) throw new Error("Invalid input");
+            if (!res.ok) {
+                const err = await res.json();
+                const msg = err.fieldErrors
+                    ? err.fieldErrors.join('; ')
+                    : (err.message || 'Request failed');
+                throw new Error(msg);
+            }
 
             const d = await res.json();
 
             $('rd').textContent = d.remainingDays;
-            $('cr').textContent = "$"+d.credit.toFixed(2);
-            $('ch').textContent = "$"+d.charge.toFixed(2);
+            $('cr').textContent = '$' + d.credit.toFixed(2);
+            $('ch').textContent = '$' + d.charge.toFixed(2);
 
             const net = d.netCharge;
-            $('net').textContent = "$"+Math.abs(net).toFixed(2);
-            $('net').className = net<0 ? "refund" : "charge";
-            $('netLabel').textContent = net<0 ? "Net refund" : "Net charge";
+            $('net').textContent = '$' + Math.abs(net).toFixed(2);
+            $('net').className   = net < 0 ? 'refund' : 'charge';
+            $('netLabel').textContent = net < 0 ? 'Net refund' : 'Net charge';
 
             $('msg').textContent = d.message;
 
-            $('type').textContent = d.changeType.toLowerCase();
-            $('type').className = "badge " + (d.changeType==="UPGRADE" ? "upgrade":"downgrade");
+            $('type').textContent = d.changeType.charAt(0) + d.changeType.slice(1).toLowerCase();
+            $('type').className   = 'badge ' + (d.changeType === 'UPGRADE' ? 'upgrade' : 'downgrade');
 
             $('result').classList.add('show');
 
-        } catch(err){
+        } catch (err) {
             $('error').textContent = err.message;
             $('error').classList.add('show');
+        } finally {
+            btn.textContent = 'Calculate Proration';
+            validate(); // Re-enable button based on current field state
         }
     };
 </script>

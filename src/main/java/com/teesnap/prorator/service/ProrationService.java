@@ -120,12 +120,14 @@ public class ProrationService {
     private String buildMessage(BigDecimal credit, BigDecimal charge,
                                 BigDecimal netCharge, ChangeType changeType) {
         return switch (changeType) {
-            case UPGRADE -> "Plan upgrade: Credit $%s for unused old plan, "
-                    + "Charge $%s for new plan. Net charge: $%s"
-                            .formatted(credit, charge, netCharge);
-            case DOWNGRADE -> "Plan downgrade: Credit $%s for unused old plan, "
-                    + "Charge $%s for new plan. Net refund: $%s"
-                            .formatted(credit, charge, netCharge.abs());
+            case UPGRADE -> String.format(
+                    "Plan upgrade: Credit $%.2f for unused old plan, "
+                            + "Charge $%.2f for new plan. Net charge: $%.2f",
+                    credit, charge, netCharge);
+            case DOWNGRADE -> String.format(
+                    "Plan downgrade: Credit $%.2f for unused old plan, "
+                            + "Charge $%.2f for new plan. Net refund: $%.2f",
+                    credit, charge, netCharge.abs());
             case NO_CHANGE -> "No price difference between plans. Net charge: $0.00";
         };
     }

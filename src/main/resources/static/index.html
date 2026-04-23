@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subscription Prorator</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%);
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --radius: 12px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--gradient);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            line-height: 1.5;
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: 20px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            padding: 40px;
+            max-width: 460px;
+            width: 100%;
+            animation: slideUp 0.4s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .header { text-align: center; margin-bottom: 32px; }
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 4px;
+        }
+        .header p { color: var(--text-muted); font-size: 0.875rem; }
+
+        .form-group { margin-bottom: 20px; }
+        .form-group label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 6px;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 11px 14px;
+            border: 1.5px solid var(--border);
+            border-radius: var(--radius);
+            font-size: 0.95rem;
+            color: var(--text);
+            background: var(--bg);
+            transition: border-color 0.2s, box-shadow 0.2s;
+            outline: none;
+        }
+        .form-group input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+        }
+
+        .row { display: flex; gap: 16px; }
+        .row .form-group { flex: 1; }
+
+        .btn {
+            width: 100%;
+            padding: 13px;
+            background: var(--gradient);
+            color: #fff;
+            border: none;
+            border-radius: var(--radius);
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+            margin-top: 8px;
+        }
+        .btn:hover { opacity: 0.92; }
+        .btn:active { transform: scale(0.98); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        /* ── Result Panel ──────────────────────────────────── */
+
+        .result-panel {
+            margin-top: 28px;
+            border-radius: var(--radius);
+            background: var(--bg);
+            border: 1.5px solid var(--border);
+            overflow: hidden;
+            display: none;
+            animation: fadeIn 0.3s ease-out;
+        }
+        .result-panel.show { display: block; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to   { opacity: 1; }
+        }
+
+        .result-header {
+            padding: 14px 20px;
+            background: #fff;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .result-header span { font-weight: 600; font-size: 0.9rem; color: var(--text); }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 100px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .badge-upgrade   { background: #ecfdf5; color: #059669; }
+        .badge-downgrade { background: #fff7ed; color: #ea580c; }
+        .badge-nochange  { background: #f1f5f9; color: #64748b; }
+
+        .result-body { padding: 16px 20px; }
+
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.9rem;
+        }
+        .result-row:last-child { border-bottom: none; }
+        .result-row .lbl { color: var(--text-muted); }
+        .result-row .val { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+
+        .result-row.highlight { padding: 14px 0; }
+        .result-row.highlight .val {
+            font-size: 1.15rem;
+            color: var(--primary);
+        }
+
+        .result-message {
+            margin-top: 12px;
+            padding: 12px 14px;
+            background: #fff;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+            border: 1px solid var(--border);
+        }
+
+        /* ── Error ─────────────────────────────────────────── */
+
+        .error-box {
+            margin-top: 16px;
+            padding: 12px 16px;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            border-radius: var(--radius);
+            color: var(--error);
+            font-size: 0.85rem;
+            display: none;
+        }
+        .error-box.show { display: block; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="header">
+            <h1>📊 Subscription Prorator</h1>
+            <p>Calculate prorated billing for mid-cycle plan changes</p>
+        </div>
+
+        <form id="prorationForm" novalidate>
+            <div class="row">
+                <div class="form-group">
+                    <label for="oldPlanPrice">Old Plan ($/mo)</label>
+                    <input type="number" id="oldPlanPrice" step="0.01" min="0" value="10.00" required>
+                </div>
+                <div class="form-group">
+                    <label for="newPlanPrice">New Plan ($/mo)</label>
+                    <input type="number" id="newPlanPrice" step="0.01" min="0" value="30.00" required>
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-group">
+                    <label for="totalDaysInCycle">Cycle Days</label>
+                    <input type="number" id="totalDaysInCycle" min="1" max="366" value="30" required>
+                </div>
+                <div class="form-group">
+                    <label for="dayOfChange">Day of Change</label>
+                    <input type="number" id="dayOfChange" min="1" value="15" required>
+                </div>
+            </div>
+            <button type="submit" class="btn" id="submitBtn">Calculate Proration</button>
+        </form>
+
+        <div class="error-box" id="errorBox"></div>
+
+        <div class="result-panel" id="resultPanel">
+            <div class="result-header">
+                <span>Proration Result</span>
+                <span id="resType"></span>
+            </div>
+            <div class="result-body">
+                <div class="result-row">
+                    <span class="lbl">Remaining Days</span>
+                    <span class="val" id="resDays">—</span>
+                </div>
+                <div class="result-row">
+                    <span class="lbl">Credit (Old Plan)</span>
+                    <span class="val" id="resCredit">—</span>
+                </div>
+                <div class="result-row">
+                    <span class="lbl">Charge (New Plan)</span>
+                    <span class="val" id="resCharge">—</span>
+                </div>
+                <div class="result-row highlight">
+                    <span class="lbl">Net Charge</span>
+                    <span class="val" id="resNet">—</span>
+                </div>
+                <div class="result-message" id="resMessage"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const $ = id => document.getElementById(id);
+
+        $('prorationForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = $('submitBtn');
+            const errorBox = $('errorBox');
+            const panel = $('resultPanel');
+
+            btn.disabled = true;
+            btn.textContent = 'Calculating…';
+            errorBox.classList.remove('show');
+            panel.classList.remove('show');
+
+            const payload = {
+                oldPlanPrice: parseFloat($('oldPlanPrice').value),
+                newPlanPrice: parseFloat($('newPlanPrice').value),
+                totalDaysInCycle: parseInt($('totalDaysInCycle').value, 10),
+                dayOfChange: parseInt($('dayOfChange').value, 10)
+            };
+
+            try {
+                const res = await fetch('/api/prorate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!res.ok) {
+                    const err = await res.json();
+                    const msg = err.fieldErrors
+                        ? err.fieldErrors.join('; ')
+                        : (err.message || 'Request failed');
+                    throw new Error(msg);
+                }
+
+                const data = await res.json();
+
+                // Badge
+                const typeEl = $('resType');
+                const badgeClass = data.changeType === 'UPGRADE' ? 'badge-upgrade'
+                    : data.changeType === 'DOWNGRADE' ? 'badge-downgrade'
+                    : 'badge-nochange';
+                typeEl.className = 'badge ' + badgeClass;
+                typeEl.textContent = data.changeType.replace('_', ' ');
+
+                $('resDays').textContent = data.remainingDays + ' days';
+                $('resCredit').textContent = '$' + parseFloat(data.credit).toFixed(2);
+                $('resCharge').textContent = '$' + parseFloat(data.charge).toFixed(2);
+                $('resNet').textContent = '$' + parseFloat(data.netCharge).toFixed(2);
+                $('resMessage').textContent = data.message;
+
+                panel.classList.add('show');
+            } catch (error) {
+                errorBox.textContent = '⚠ ' + error.message;
+                errorBox.classList.add('show');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Calculate Proration';
+            }
+        });
+    </script>
+</body>
+</html>
+
